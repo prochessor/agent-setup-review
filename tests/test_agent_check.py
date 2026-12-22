@@ -55,13 +55,14 @@ class Examples(unittest.TestCase):
                                               "AGT10", "AGT11", "AGT12", "AGT15")}
         expected |= {("mcp-config.json", r) for r in ("AGT01", "AGT08", "AGT14")}
         expected |= {("n8n-workflow.json", r) for r in ("AGT09", "AGT10", "AGT13")}
+        expected |= {("schema.sql", "AGT16")}
         self.assertEqual(found, expected)
         self.assertEqual(code, 1)
 
     def test_fixed_example_is_clean(self):
         code, out, _ = run_cli(ROOT / "examples" / "fixed-agent", "--json")
         report = json.loads(out)
-        self.assertEqual((code, report["findings"], report["skipped"], report["files_checked"]), (0, [], [], 3))
+        self.assertEqual((code, report["findings"], report["skipped"], report["files_checked"]), (0, [], [], 4))
 
     def test_attack_works_on_the_vulnerable_agent(self):
         agent = load(ROOT / "examples" / "vulnerable-agent" / "agent.py", "vulnerable")
@@ -227,6 +228,27 @@ class Rules(unittest.TestCase):
     def test_15_time_limit(self):
         self.assertHits("AGT15", {"a.py": 'CLAUDE_TIMEOUT = float("inf")'})
         self.assertMisses("AGT15", {"a.py": "CLAUDE_TIMEOUT = 900"})
+
+    def test_16_public_table_without_rls(self):
+        self.assertHits("AGT16", {"s.sql": "create table public.notes (id bigint);"})
+        self.assertHits("AGT16", {"s.sql": "create table notes (id bigint);"})
+
+    def test_16_disabled_rls(self):
+        self.assertHits("AGT16", {"s.sql": "alter table public.notes disable row level security;"})
+
+    def test_16_enabled_rls_is_clean(self):
+        self.assertMisses("AGT16", {"s.sql": (
+            "create table public.notes (id bigint);\n"
+            "alter table public.notes enable row level security;")})
+
+    def test_16_enable_in_another_file_still_counts(self):
+        self.assertMisses("AGT16", {
+            "01_create.sql": "create table public.notes (id bigint);",
+            "02_rls.sql": "alter table public.notes enable row level security;"})
+
+    def test_16_private_schema_is_ignored(self):
+        self.assertMisses("AGT16", {"s.sql": "create table private.audit (id bigint);"})
+        self.assertMisses("AGT16", {"s.sql": "create table auth.users (id bigint);"})
 
 
 if __name__ == "__main__":

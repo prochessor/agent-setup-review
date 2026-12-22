@@ -55,6 +55,8 @@ RULES = {
               "Pin an exact version and use https."),
     "AGT15": ("low", "Agent run has no time limit",
               "Set a limit so a stuck or hijacked run stops."),
+    "AGT16": ("high", "Public table has no Row Level Security (RLS)",
+              "Run 'alter table <name> enable row level security' and add policies, or move the table out of the public schema. Without RLS the public anon key can read or change the whole table."),
 }
 ORDER = {"high": 0, "medium": 1, "low": 2}
 
@@ -62,6 +64,11 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "bu
 CODE = {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"}
 SHELL = {".sh", ".bat", ".cmd", ".ps1", ".vbs", ".yml", ".yaml", ".toml"}
 TEXT = {".md", ".txt", ".log", ".jsonl", ".ini", ".cfg", ".html"}
+SQL = {".sql"}
+# Schemas that are not reached by the public anon key, so a missing RLS line there is not a finding.
+SAFE_SCHEMAS = {"auth", "storage", "private", "app_private", "extensions", "vault", "realtime", "graphql", "pgbouncer", "cron", "net", "supabase_functions", "supabase_migrations"}
+CREATE_TABLE = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?([a-zA-Z0-9_.\"]+)", re.I)
+RLS_TOGGLE = re.compile(r"alter\s+table\s+(?:only\s+)?([a-zA-Z0-9_.\"]+)\s+(enable|disable)\s+row\s+level\s+security", re.I)
 MAX_BYTES = 5_000_000
 MAX_LINE = 20_000
 
@@ -131,6 +138,9 @@ class Checker:
         self.findings = {}
         self.scanned = 0
         self.skipped = []
+        self.sql_created = {}   # table name -> (path, line) for public tables created
+        self.sql_enabled = set()
+        self.sql_disabled = {}  # table name -> (path, line)
 
     def add(self, rule, path, line=0, note=""):
         rel = path.relative_to(self.root).as_posix() if path != self.root else "."
@@ -146,13 +156,22 @@ class Checker:
             dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
             for name in sorted(files):
                 self.check_file(Path(folder) / name)
+        self.finalize_sql()
         return sorted(self.findings.values(), key=lambda f: (ORDER[f["severity"]], f["file"], f["line"], f["rule"]))
+
+    def finalize_sql(self):
+        """Emit RLS findings once all SQL files are read, so an enable in another file still counts."""
+        for table, (path, line) in self.sql_disabled.items():
+            self.add("AGT16", path, line, "RLS is turned off for this table")
+        for table, (path, line) in self.sql_created.items():
+            if table not in self.sql_enabled and table not in self.sql_disabled:
+                self.add("AGT16", path, line, "table created in the public schema, RLS never enabled")
 
     def check_file(self, path):
         name = path.name.lower()
         backup = bool(re.search(r"\.(?:bak|old|orig|backup)\b", name))
         env = name == ".env" or (name.startswith(".env.") and not re.search(r"example|sample|template", name))
-        known = CODE | SHELL | TEXT | {".py", ".json"}
+        known = CODE | SHELL | TEXT | SQL | {".py", ".json"}
         if path.is_symlink() or not (backup or env or path.suffix.lower() in known):
             return
         try:
@@ -173,6 +192,30 @@ class Checker:
             self.check_python(path, text)
         elif path.suffix.lower() == ".json":
             self.check_json(path, text)
+        elif path.suffix.lower() == ".sql":
+            self.check_sql(path, text)
+
+    def check_sql(self, path, text):
+        """Collect Supabase RLS facts. Findings are emitted later in finalize_sql."""
+        def norm(raw):
+            parts = [p.strip('"').lower() for p in raw.split(".")]
+            schema = parts[0] if len(parts) > 1 else "public"
+            table = parts[-1]
+            return schema, table
+        for m in CREATE_TABLE.finditer(text):
+            schema, table = norm(m.group(1))
+            if schema == "public" and table:
+                line = text.count("\n", 0, m.start()) + 1
+                self.sql_created.setdefault(table, (path, line))
+        for m in RLS_TOGGLE.finditer(text):
+            schema, table = norm(m.group(1))
+            if schema in SAFE_SCHEMAS:
+                continue
+            if m.group(2).lower() == "enable":
+                self.sql_enabled.add(table)
+            else:
+                line = text.count("\n", 0, m.start()) + 1
+                self.sql_disabled[table] = (path, line)
 
     def skip(self, path, why):
         rel = path.relative_to(self.root).as_posix()
@@ -554,7 +597,7 @@ def main(argv=None):
     for s in checker.skipped:
         print(f"Not fully checked: {s['file']} ({s['why']})")
     if not findings:
-        print("No findings means these 15 checks passed. It does not mean the agent is secure.")
+        print("No findings means these checks passed. It does not mean the agent is secure.")
     score, grade = compute_score(count)
     print()
     print(f"Setup safety score: {score}/100  ({grade})")
