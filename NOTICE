@@ -1,0 +1,31 @@
+Agent Setup Review
+Copyright (c) 2026 Agent Setup Review contributors. MIT licence.
+
+The code, skills, examples and tests in this repository were written for this
+project. No text or code was copied from the projects below. They are credited
+because looking at them helped decide which topics to cover.
+
+Ideas and names
+- "Lethal trifecta": Simon Willison, 16 June 2025,
+  https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
+- Risk ids and entry names (LLM01 to LLM10, ASI01 to ASI10): OWASP GenAI
+  Security Project, https://genai.owasp.org/ . OWASP's text is CC BY-SA 4.0.
+  We use only the ids and names, link to the source, and copy none of the text.
+  The mapping to our rules is our own and OWASP has not reviewed it.
+
+Projects compared, mostly from their README or description
+(licence as shown in each repository, 22 Dec 2026)
+- anthropics/claude-code-security-review         MIT
+- anthropics/claude-plugins-official
+    plugins/security-guidance                    Apache-2.0
+    plugins/claude-security                      all rights reserved
+- trailofbits/skills                             CC BY-SA 4.0
+- cloudflare/security-audit-skill                MIT
+- NVIDIA/SkillSpector                            Apache-2.0
+- snyk/agent-scan                                Apache-2.0
+- affaan-m/agentshield                           MIT
+- HeadyZhang/agent-audit                         MIT
+- nivoryn/nivoryn-scanner                        Apache-2.0
+- screem500/prompt-injection-auditor             Apache-2.0
+
+This project is not connected to or approved by any of them.

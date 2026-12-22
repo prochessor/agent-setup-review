@@ -1,0 +1,121 @@
+{
+  "name": "Support agent (fixed example)",
+  "nodes": [
+    {
+      "name": "Incoming message",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support",
+        "authentication": "headerAuth"
+      }
+    },
+    {
+      "name": "Support agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "text": "={{ $json.body.message }}"
+      }
+    },
+    {
+      "name": "Find customer",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        200,
+        200
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "customers"
+      }
+    },
+    {
+      "name": "Send email",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 1,
+      "position": [
+        350,
+        200
+      ],
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "owner@example.com",
+        "message": "={{ $fromAI('text') }}"
+      }
+    },
+    {
+      "name": "Save message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO messages (body) VALUES ($1)",
+        "options": {
+          "queryReplacement": "={{ $json.output }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Incoming message": {
+      "main": [
+        [
+          {
+            "node": "Support agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support agent": {
+      "main": [
+        [
+          {
+            "node": "Save message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find customer": {
+      "ai_tool": [
+        [
+          {
+            "node": "Support agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "ai_tool": [
+        [
+          {
+            "node": "Support agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false
+}

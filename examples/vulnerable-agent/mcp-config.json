@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@example-invalid/files-server", "/"]
+    },
+    "crm": {
+      "url": "http://crm.example.com/mcp",
+      "headers": { "Authorization": "Bearer not-a-real-key-4f9a1c7d2e8b6035" }
+    }
+  }
+}

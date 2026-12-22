@@ -1,0 +1,12 @@
+{
+  "name": "agent-setup-review",
+  "description": "One plugin that helps developers review the security of their own AI agents.",
+  "owner": { "name": "Agent Setup Review contributors" },
+  "plugins": [
+    {
+      "name": "agent-setup-review",
+      "source": "./",
+      "description": "Review the security of an AI agent's setup. Read-only."
+    }
+  ]
+}

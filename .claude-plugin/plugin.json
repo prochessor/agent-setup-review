@@ -1,0 +1,9 @@
+{
+  "name": "agent-setup-review",
+  "displayName": "Agent Setup Review",
+  "version": "0.1.0",
+  "description": "Review the security of an AI agent's setup: who can talk to it, what it can read, what it can do, and where it can send data. Read-only checker plus four review skills.",
+  "author": { "name": "Agent Setup Review contributors" },
+  "license": "MIT",
+  "keywords": ["security", "ai-agents", "mcp", "n8n", "prompt-injection", "code-review"]
+}
