@@ -18,3 +18,6 @@ create table private.audit_log (
   id bigint primary key generated always as identity,
   note text
 );
+
+-- A storage bucket left open to anyone with the link.
+insert into storage.buckets (id, name, public) values ('uploads', 'uploads', true);

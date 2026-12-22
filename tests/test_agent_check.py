@@ -55,7 +55,7 @@ class Examples(unittest.TestCase):
                                               "AGT10", "AGT11", "AGT12", "AGT15")}
         expected |= {("mcp-config.json", r) for r in ("AGT01", "AGT08", "AGT14")}
         expected |= {("n8n-workflow.json", r) for r in ("AGT09", "AGT10", "AGT13")}
-        expected |= {("schema.sql", "AGT16")}
+        expected |= {("schema.sql", r) for r in ("AGT16", "AGT18")}
         self.assertEqual(found, expected)
         self.assertEqual(code, 1)
 
@@ -249,6 +249,21 @@ class Rules(unittest.TestCase):
     def test_16_private_schema_is_ignored(self):
         self.assertMisses("AGT16", {"s.sql": "create table private.audit (id bigint);"})
         self.assertMisses("AGT16", {"s.sql": "create table auth.users (id bigint);"})
+
+    def test_17_connection_string_with_password(self):
+        self.assertHits("AGT17", {"db.py": 'URL = "postgres://admin:S3cretPch9@db.host:5432/app"'})
+        self.assertHits("AGT17", {"c.ts": 'const u = "mongodb+srv://me:Rz8kPw2mq@cluster0.net/db"'})
+
+    def test_17_placeholder_or_env_var_is_clean(self):
+        self.assertMisses("AGT17", {"db.py": 'URL = "postgres://user:password@host:5432/db"'})
+        self.assertMisses("AGT17", {"db.py": 'URL = "postgres://user:${PGPASS}@host/db"'})
+
+    def test_18_public_storage_bucket(self):
+        self.assertHits("AGT18", {"s.sql": "insert into storage.buckets (id, name, public) values ('up','up', true);"})
+        self.assertHits("AGT18", {"s.sql": "update storage.buckets set public = true where id = 'up';"})
+
+    def test_18_private_bucket_is_clean(self):
+        self.assertMisses("AGT18", {"s.sql": "insert into storage.buckets (id, name, public) values ('up','up', false);"})
 
 
 if __name__ == "__main__":

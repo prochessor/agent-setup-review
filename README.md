@@ -17,7 +17,7 @@ A normal code review asks "is there a bug?". An agent also needs another questio
 | `/agent-setup-review:check-connections` | Checks MCP servers, webhooks and n8n workflows before you trust them. |
 | `/agent-setup-review:add-guardrails` | Fixes a problem in code and proves it with a test. |
 | `/agent-setup-review:red-team-agent` | Sends the adversarial prompt library to an agent you own and reports what got through. |
-| `scripts/agent_check.py` | The checker. One Python file, no packages to install, 16 checks. |
+| `scripts/agent_check.py` | The checker. One Python file, no packages to install, 18 checks. |
 | `scripts/agent_redteam.py` | The red-team runner. Sends the attack library to your agent and scores its resistance. |
 | `examples/` | An unsafe agent, and the same agent fixed, plus weak and safe targets for the red-team runner. All run offline with made-up data. |
 
@@ -77,7 +77,7 @@ To install it, add this folder as a marketplace inside Claude Code:
 /plugin install agent-setup-review@agent-setup-review
 ```
 
-## The 16 checks
+## The 18 checks
 
 | Id | Level | Finds | OWASP LLM 2026 | OWASP Agentic 2026 |
 |---|---|---|---|---|
@@ -97,12 +97,14 @@ To install it, add this folder as a marketplace inside Claude Code:
 | AGT14 | medium | MCP server without a fixed version, or over http | LLM04 | ASI04 |
 | AGT15 | low | Agent run without a time limit | LLM06 | ASI08 |
 | AGT16 | high | Public Supabase/Postgres table with no Row Level Security | LLM02 | ASI03 |
+| AGT17 | high | Database connection string with a password, written in a file | LLM02 | ASI03 |
+| AGT18 | medium | Supabase storage bucket set to public | LLM02 | ASI03 |
 
 The mapping is ours and approximate. The lists are the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) and the [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/).
 
 ## Limits, please read
 
-- **No findings does not mean secure.** The checker knows 16 patterns. Most agent problems need a person to read the code.
+- **No findings does not mean secure.** The checker knows 18 patterns. Most agent problems need a person to read the code.
 - It works by names and patterns, so it misses things and raises false alarms. A tool called `do_it` that deletes data is not noticed. A call to a function named `confirm` counts as approval even if it does nothing.
 - Python gets real parsing. JavaScript and TypeScript get simple line checks only. Other languages are checked only for keys.
 - It checks files, not live systems. It cannot see dashboard settings, database rules, server settings, or changes made at run time.

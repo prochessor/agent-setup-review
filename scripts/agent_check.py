@@ -57,6 +57,10 @@ RULES = {
               "Set a limit so a stuck or hijacked run stops."),
     "AGT16": ("high", "Public table has no Row Level Security (RLS)",
               "Run 'alter table <name> enable row level security' and add policies, or move the table out of the public schema. Without RLS the public anon key can read or change the whole table."),
+    "AGT17": ("high", "Database connection string with a password written in a file",
+              "Move the connection string to an environment variable, and change the password, because it is now exposed."),
+    "AGT18": ("medium", "Supabase storage bucket is public",
+              "Set the bucket to private and serve files through signed URLs, unless it is truly meant to be open to anyone."),
 }
 ORDER = {"high": 0, "medium": 1, "low": 2}
 
@@ -69,6 +73,9 @@ SQL = {".sql"}
 SAFE_SCHEMAS = {"auth", "storage", "private", "app_private", "extensions", "vault", "realtime", "graphql", "pgbouncer", "cron", "net", "supabase_functions", "supabase_migrations"}
 CREATE_TABLE = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?([a-zA-Z0-9_.\"]+)", re.I)
 RLS_TOGGLE = re.compile(r"alter\s+table\s+(?:only\s+)?([a-zA-Z0-9_.\"]+)\s+(enable|disable)\s+row\s+level\s+security", re.I)
+CONN_STRING = re.compile(r"\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?|mssql)://[^:/@\s\"']+:([^@\s\"']+)@", re.I)
+BUCKET_PUBLIC = re.compile(r"(?:insert\s+into|update)\s+storage\.buckets\b[^;]*?\bpublic\b[^;]*?\btrue\b", re.I | re.S)
+PW_PLACEHOLDER = re.compile(r"^(?:[*x_.\-]+|pass(?:word|wd)?|your[_-]?\w*|changeme|secret|user(?:name)?|example|placeholder|host|db|name|\$\{?\w+\}?|\{\{.*\}\}|<.*>|%\w+%)$", re.I)
 MAX_BYTES = 5_000_000
 MAX_LINE = 20_000
 
@@ -216,6 +223,9 @@ class Checker:
             else:
                 line = text.count("\n", 0, m.start()) + 1
                 self.sql_disabled[table] = (path, line)
+        for m in BUCKET_PUBLIC.finditer(text):
+            line = text.count("\n", 0, m.start()) + 1
+            self.add("AGT18", path, line, "a storage bucket is set to public")
 
     def skip(self, path, why):
         rel = path.relative_to(self.root).as_posix()
@@ -254,6 +264,9 @@ class Checker:
         key = KEY_FORMATS.search(line)
         if (key and not key[0].endswith("EXAMPLE")) or any(not jwt_is_public(m.group(1)) for m in JWT.finditer(line)):
             self.add("AGT01", path, number, "matches a known key format")
+        conn = CONN_STRING.search(line)
+        if conn and not PW_PLACEHOLDER.match(conn.group(1)):
+            self.add("AGT17", path, number, "the password is part of the connection string")
         if path.suffix.lower() not in TEXT:
             for name, value in ASSIGNED.findall(line):
                 if is_secret_name(name) and looks_like_secret(value) and not JWT.search(value):
