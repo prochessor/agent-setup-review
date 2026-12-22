@@ -555,7 +555,27 @@ def main(argv=None):
         print(f"Not fully checked: {s['file']} ({s['why']})")
     if not findings:
         print("No findings means these 15 checks passed. It does not mean the agent is secure.")
+    score, grade = compute_score(count)
+    print()
+    print(f"Setup safety score: {score}/100  ({grade})")
+    print("  This scores the setup checks only, not the whole agent. A high score is not proof of safety.")
     return 1 if findings else 0
+
+
+def compute_score(count):
+    """A rough score out of 100 for the agent's setup. Each finding lowers it.
+    High findings weigh most because they are the ones that can leak data or let a stranger take over."""
+    penalty = count.get("high", 0) * 20 + count.get("medium", 0) * 8 + count.get("low", 0) * 3
+    score = max(0, 100 - penalty)
+    if count.get("high", 0) == 0 and count.get("medium", 0) == 0:
+        grade = "good" if score == 100 else "mostly fine, small things to tidy"
+    elif count.get("high", 0) == 0:
+        grade = "needs work, but nothing critical"
+    elif count.get("high", 0) <= 2:
+        grade = "fix the high findings before trusting this agent"
+    else:
+        grade = "not safe to run on real data yet"
+    return score, grade
 
 
 if __name__ == "__main__":
